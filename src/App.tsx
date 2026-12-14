@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CallSheet, Scene, CastMember } from "./types";
 import { loadSheet, saveSheet } from "./storage";
-import { parseScenes } from "./parser";
+import { parseScenes, sceneTags } from "./parser";
 import { formatTime, timeKey } from "./time";
 
 /* ----------------------------- small helpers ----------------------------- */
@@ -419,19 +419,26 @@ function SheetView({ sheet }: { sheet: CallSheet }) {
             <colgroup>
               <col className="c-time" />
               <col className="c-scene" />
+              <col className="c-ie" />
+              <col className="c-dn" />
               <col />
             </colgroup>
             <thead>
-              <tr><th>Time</th><th>Sc&nbsp;#</th><th>Set / Description</th></tr>
+              <tr><th>Time</th><th>Sc&nbsp;#</th><th>I/E</th><th>D/N</th><th>Set / Description</th></tr>
             </thead>
             <tbody>
-              {scenes.map((s) => (
-                <tr key={s.id}>
-                  <td className="mono bold">{s.time ? formatTime(s.time) : "—"}</td>
-                  <td className="bold center">{s.number || "—"}</td>
-                  <td className="slug">{s.description || "—"}</td>
-                </tr>
-              ))}
+              {scenes.map((s) => {
+                const tags = sceneTags(s.description);
+                return (
+                  <tr key={s.id}>
+                    <td className="mono bold">{s.time ? formatTime(s.time) : "—"}</td>
+                    <td className="bold center">{s.number || "—"}</td>
+                    <td className="center tag">{tags.ie || "—"}</td>
+                    <td className="center tag">{tags.dn || "—"}</td>
+                    <td className="slug">{s.description || "—"}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}

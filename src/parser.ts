@@ -77,3 +77,22 @@ function cleanDescription(s: string): string {
     .replace(/[\s,\-–—:@|]+$/, "")
     .trim();
 }
+
+/**
+ * Derive the INT/EXT and DAY/NIGHT columns a real call sheet shows, straight
+ * from the scene heading the user already typed (no extra input). Blank when
+ * the heading doesn't say.
+ */
+export function sceneTags(description: string): { ie: string; dn: string } {
+  const d = (description || "").toUpperCase();
+  let ie = "";
+  if (/\bINT\.?\s*\/\s*EXT\b|\bI\s*\/\s*E\b/.test(d)) ie = "I/E";
+  else if (/\bINT\b/.test(d)) ie = "INT";
+  else if (/\bEXT\b/.test(d)) ie = "EXT";
+
+  let dn = "";
+  if (/\bNIGHT\b|\bDUSK\b|\bEVENING\b/.test(d)) dn = "N";
+  else if (/\bDAY\b|\bDAWN\b|\bMORNING\b|\bAFTERNOON\b/.test(d)) dn = "D";
+
+  return { ie, dn };
+}

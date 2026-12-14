@@ -213,8 +213,11 @@ input[type="time"]:hover::-webkit-calendar-picker-indicator { opacity: 0.9; back
 .cs-table .bold { font-weight: 700; }
 .cs-table .center { text-align: center; }
 .cs-table .muted-cell { color: #a6a290; }
+.cs-table .tag { font-family: var(--cond); font-size: 12px; font-weight: 600; letter-spacing: 0.5px; color: var(--ink-soft); }
 .c-time { width: 98px; }
-.c-scene { width: 66px; }
+.c-scene { width: 58px; }
+.c-ie { width: 50px; }
+.c-dn { width: 46px; }
 .c-num { width: 44px; }
 
 .cs-empty { padding: 13px 16px; color: #9a968a; font-size: 14px; border-bottom: 1px solid var(--paper-rule); }

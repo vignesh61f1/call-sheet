@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseScenes } from "./parser";
+import { parseScenes, sceneTags } from "./parser";
 
 describe("parseScenes", () => {
   it("parses a mixed-format scene list", () => {
@@ -50,5 +50,18 @@ describe("parseScenes", () => {
   it("returns empty for empty input", () => {
     expect(parseScenes("")).toEqual([]);
     expect(parseScenes("   \n  \n")).toEqual([]);
+  });
+});
+
+describe("sceneTags", () => {
+  it("derives INT/EXT and DAY/NIGHT from a heading", () => {
+    expect(sceneTags("INT. KITCHEN - DAY")).toEqual({ ie: "INT", dn: "D" });
+    expect(sceneTags("EXT. ROOFTOP - NIGHT")).toEqual({ ie: "EXT", dn: "N" });
+    expect(sceneTags("EXT. PROMENADE - DAWN")).toEqual({ ie: "EXT", dn: "D" });
+    expect(sceneTags("INT./EXT. CAR - DUSK")).toEqual({ ie: "I/E", dn: "N" });
+  });
+  it("leaves blanks when the heading doesn't say", () => {
+    expect(sceneTags("Car chase on the bridge")).toEqual({ ie: "", dn: "" });
+    expect(sceneTags("")).toEqual({ ie: "", dn: "" });
   });
 });
