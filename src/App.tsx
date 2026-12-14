@@ -11,42 +11,41 @@ function uid(prefix: string): string {
 }
 
 function formatDate(iso: string): string {
-  if (!iso) return "Date not set";
+  if (!iso) return "—";
   const d = new Date(iso + "T00:00:00");
   if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return d.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
 }
 
-/** Build a plain-text version of the sheet for share / copy. */
-function sheetToText(s: CallSheet): string {
-  const scenes = [...s.scenes].sort((a, b) => timeKey(a.time) - timeKey(b.time));
-  const cast = [...s.cast].sort((a, b) => timeKey(a.callTime) - timeKey(b.callTime));
-  const L: string[] = [];
-  L.push(s.title.toUpperCase());
-  L.push("CALL SHEET");
-  L.push("");
-  L.push(`Date:     ${formatDate(s.date)}`);
-  L.push(`Location: ${s.location || "—"}`);
-  L.push(`Call:     ${s.generalCall ? formatTime(s.generalCall) : "—"}`);
-  if (scenes.length) {
-    L.push("", "SCENES");
-    for (const sc of scenes) {
-      L.push(`  ${sc.time ? formatTime(sc.time) : "—"}  #${sc.number}  ${sc.description}`);
-    }
+function weekday(iso: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso + "T00:00:00");
+  if (isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(undefined, { weekday: "long" });
+}
+
+/* --------- share: encode the whole sheet into a copy-able URL hash -------- */
+
+function encodeSheet(s: CallSheet): string {
+  const json = JSON.stringify(s);
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeSheet(hash: string): CallSheet | null {
+  try {
+    const b64 = hash.replace(/-/g, "+").replace(/_/g, "/");
+    const json = decodeURIComponent(escape(atob(b64)));
+    const obj = JSON.parse(json) as CallSheet;
+    if (obj && typeof obj === "object" && Array.isArray(obj.scenes) && Array.isArray(obj.cast)) return obj;
+    return null;
+  } catch {
+    return null;
   }
-  if (cast.length) {
-    L.push("", "CAST");
-    for (const c of cast) {
-      L.push(`  ${c.callTime ? formatTime(c.callTime) : "—"}  ${c.name} as ${c.character}`);
-    }
-  }
-  if (s.notes.trim()) L.push("", "NOTES", s.notes.trim());
-  return L.join("\n");
+}
+
+function shareUrl(s: CallSheet): string {
+  return `${location.origin}${location.pathname}#s=${encodeSheet(s)}`;
 }
 
 /* --------------------------------- app ----------------------------------- */
@@ -54,8 +53,15 @@ function sheetToText(s: CallSheet): string {
 type View = "edit" | "sheet";
 
 export default function App() {
-  const [sheet, setSheet] = useState<CallSheet>(() => loadSheet());
-  const [view, setView] = useState<View>("edit");
+  const [sheet, setSheet] = useState<CallSheet>(() => {
+    // A shared link (#s=...) wins over local storage on first load.
+    if (location.hash.startsWith("#s=")) {
+      const imported = decodeSheet(location.hash.slice(3));
+      if (imported) return imported;
+    }
+    return loadSheet();
+  });
+  const [view, setView] = useState<View>(() => (location.hash.startsWith("#s=") ? "sheet" : "edit"));
   const [toast, setToast] = useState<string>("");
 
   useEffect(() => {
@@ -93,22 +99,15 @@ export default function App() {
     patch({ cast: sheet.cast.filter((c) => c.id !== id) });
   }
 
-  async function share() {
-    const text = sheetToText(sheet);
-    const nav = navigator as Navigator & { share?: (d: { title: string; text: string }) => Promise<void> };
-    if (nav.share) {
-      try {
-        await nav.share({ title: `${sheet.title} — Call Sheet`, text });
-        return;
-      } catch {
-        /* user cancelled — fall through to copy */
-      }
-    }
+  async function copyLink() {
+    const url = shareUrl(sheet);
     try {
-      await navigator.clipboard.writeText(text);
-      flash("Call sheet copied to clipboard");
+      await navigator.clipboard.writeText(url);
+      flash("Shareable link copied to clipboard");
     } catch {
-      flash("Could not share on this device");
+      // Clipboard blocked (e.g. insecure context) — put it in the URL bar so it can be copied by hand.
+      location.hash = `#s=${encodeSheet(sheet)}`;
+      flash("Link is in the address bar — copy it");
     }
   }
 
@@ -121,7 +120,7 @@ export default function App() {
           setView("sheet");
           window.setTimeout(() => window.print(), 80);
         }}
-        onShare={share}
+        onCopyLink={copyLink}
       />
 
       {view === "edit" ? (
@@ -154,13 +153,13 @@ function Header(props: {
   view: View;
   setView: (v: View) => void;
   onPrint: () => void;
-  onShare: () => void;
+  onCopyLink: () => void;
 }) {
   return (
     <header className="topbar no-print">
       <div className="brand">
         <span className="clap" aria-hidden>🎬</span>
-        <span className="brand-name">Call Sheet</span>
+        <span className="brand-name">Call&nbsp;Sheet</span>
       </div>
       <div className="tabs" role="tablist">
         <button
@@ -181,7 +180,7 @@ function Header(props: {
         </button>
       </div>
       <div className="actions">
-        <button className="btn ghost" onClick={props.onShare} title="Share or copy">Share</button>
+        <button className="btn ghost" onClick={props.onCopyLink} title="Copy a shareable link">Copy link</button>
         <button className="btn ghost" onClick={props.onPrint} title="Print or save as PDF">Print</button>
       </div>
     </header>
@@ -205,101 +204,119 @@ function Editor(props: {
   return (
     <main className="editor">
       <section className="card">
-        <h2 className="card-title">Shoot day</h2>
-        <div className="grid">
-          <Field label="Production title" wide>
-            <input
-              value={sheet.title}
-              onChange={(e) => props.patch({ title: e.target.value })}
-              placeholder="e.g. The Long Night"
-            />
-          </Field>
-          <Field label="Date">
-            <input type="date" value={sheet.date} onChange={(e) => props.patch({ date: e.target.value })} />
-          </Field>
-          <Field label="General call time">
-            <TimeInput value={sheet.generalCall} onCommit={(v) => props.patch({ generalCall: v })} />
-          </Field>
-          <Field label="Location" wide>
-            <input
-              value={sheet.location}
-              onChange={(e) => props.patch({ location: e.target.value })}
-              placeholder="e.g. Marine Drive, Mumbai"
-            />
-          </Field>
+        <div className="card-bar">Shoot day</div>
+        <div className="card-body">
+          <div className="grid">
+            <Field label="Production title" wide>
+              <input
+                value={sheet.title}
+                onChange={(e) => props.patch({ title: e.target.value })}
+                placeholder="e.g. The Long Night"
+              />
+            </Field>
+            <Field label="Date">
+              <input type="date" value={sheet.date} onChange={(e) => props.patch({ date: e.target.value })} />
+            </Field>
+            <Field label="General call time">
+              <TimeInput value={sheet.generalCall} onCommit={(v) => props.patch({ generalCall: v })} />
+            </Field>
+            <Field label="Location" wide>
+              <input
+                value={sheet.location}
+                onChange={(e) => props.patch({ location: e.target.value })}
+                placeholder="e.g. Marine Drive, Mumbai"
+              />
+            </Field>
+          </div>
         </div>
       </section>
 
       <AiHelper onImport={props.onImport} />
 
       <section className="card">
-        <div className="card-head">
-          <h2 className="card-title">Scenes</h2>
+        <div className="card-bar">
+          Scenes
           <button className="btn small" onClick={props.addScene}>+ Scene</button>
         </div>
-        {sheet.scenes.length === 0 && <p className="empty">No scenes yet. Add one or use the AI helper above.</p>}
-        <div className="rows">
-          {sheet.scenes.map((s) => (
-            <div className="row scene-row" key={s.id}>
-              <input
-                className="num"
-                value={s.number}
-                onChange={(e) => props.updateScene(s.id, { number: e.target.value })}
-                placeholder="#"
-                aria-label="Scene number"
-              />
-              <input
-                className="flex"
-                value={s.description}
-                onChange={(e) => props.updateScene(s.id, { description: e.target.value })}
-                placeholder="Scene description"
-                aria-label="Scene description"
-              />
-              <TimeInput value={s.time} onCommit={(v) => props.updateScene(s.id, { time: v })} />
-              <button className="btn icon" onClick={() => props.removeScene(s.id)} aria-label="Remove scene">✕</button>
+        <div className="card-body">
+          {sheet.scenes.length === 0 && <p className="empty">No scenes yet. Add one or use the scene importer above.</p>}
+          {sheet.scenes.length > 0 && (
+            <div className="editrow head scene-row">
+              <span>Scene #</span><span>Description</span><span>Time</span><span></span>
             </div>
-          ))}
+          )}
+          <div className="rows">
+            {sheet.scenes.map((s) => (
+              <div className="editrow scene-row" key={s.id}>
+                <input
+                  className="num"
+                  value={s.number}
+                  onChange={(e) => props.updateScene(s.id, { number: e.target.value })}
+                  placeholder="#"
+                  aria-label="Scene number"
+                />
+                <input
+                  className="flex"
+                  value={s.description}
+                  onChange={(e) => props.updateScene(s.id, { description: e.target.value })}
+                  placeholder="INT. KITCHEN — DAY"
+                  aria-label="Scene description"
+                />
+                <TimeInput value={s.time} onCommit={(v) => props.updateScene(s.id, { time: v })} />
+                <button className="btn icon" onClick={() => props.removeScene(s.id)} aria-label="Remove scene">✕</button>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
       <section className="card">
-        <div className="card-head">
-          <h2 className="card-title">Cast</h2>
+        <div className="card-bar">
+          Cast
           <button className="btn small" onClick={props.addCast}>+ Cast</button>
         </div>
-        {sheet.cast.length === 0 && <p className="empty">No cast yet.</p>}
-        <div className="rows">
-          {sheet.cast.map((c) => (
-            <div className="row cast-row" key={c.id}>
-              <input
-                className="flex"
-                value={c.name}
-                onChange={(e) => props.updateCast(c.id, { name: e.target.value })}
-                placeholder="Actor name"
-                aria-label="Actor name"
-              />
-              <input
-                className="flex"
-                value={c.character}
-                onChange={(e) => props.updateCast(c.id, { character: e.target.value })}
-                placeholder="Character"
-                aria-label="Character"
-              />
-              <TimeInput value={c.callTime} onCommit={(v) => props.updateCast(c.id, { callTime: v })} />
-              <button className="btn icon" onClick={() => props.removeCast(c.id)} aria-label="Remove cast">✕</button>
+        <div className="card-body">
+          {sheet.cast.length === 0 && <p className="empty">No cast yet.</p>}
+          {sheet.cast.length > 0 && (
+            <div className="editrow head cast-row">
+              <span>Name</span><span>Character</span><span>Call</span><span></span>
             </div>
-          ))}
+          )}
+          <div className="rows">
+            {sheet.cast.map((c) => (
+              <div className="editrow cast-row" key={c.id}>
+                <input
+                  className="flex"
+                  value={c.name}
+                  onChange={(e) => props.updateCast(c.id, { name: e.target.value })}
+                  placeholder="Actor name"
+                  aria-label="Actor name"
+                />
+                <input
+                  className="flex"
+                  value={c.character}
+                  onChange={(e) => props.updateCast(c.id, { character: e.target.value })}
+                  placeholder="Character"
+                  aria-label="Character"
+                />
+                <TimeInput value={c.callTime} onCommit={(v) => props.updateCast(c.id, { callTime: v })} />
+                <button className="btn icon" onClick={() => props.removeCast(c.id)} aria-label="Remove cast">✕</button>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
       <section className="card">
-        <h2 className="card-title">Notes</h2>
-        <textarea
-          value={sheet.notes}
-          onChange={(e) => props.patch({ notes: e.target.value })}
-          placeholder="Weather, parking, safety, catering…"
-          rows={3}
-        />
+        <div className="card-bar">Notes</div>
+        <div className="card-body">
+          <textarea
+            value={sheet.notes}
+            onChange={(e) => props.patch({ notes: e.target.value })}
+            placeholder="Weather, parking, safety, catering…"
+            rows={3}
+          />
+        </div>
       </section>
     </main>
   );
@@ -314,19 +331,15 @@ function AiHelper(props: { onImport: (scenes: Scene[]) => void }) {
 
   return (
     <section className="card ai">
-      <div className="card-head">
-        <h2 className="card-title">
-          <span className="spark" aria-hidden>✨</span> AI helper — paste a scene list
-        </h2>
-        <button className="btn small ghost" onClick={() => setOpen((o) => !o)}>
-          {open ? "Hide" : "Open"}
-        </button>
+      <div className="card-bar">
+        <span>⚡ Quick import — paste a scene list</span>
+        <button className="btn small ghost" onClick={() => setOpen((o) => !o)}>{open ? "Hide" : "Open"}</button>
       </div>
       {open && (
-        <div className="ai-body">
+        <div className="card-body ai-body">
           <p className="hint">
-            Paste scenes as plain text, one per line. It reads the number, description and time
-            automatically — e.g. <code>1 - INT. KITCHEN - DAY - 8:00am</code>.
+            Paste scenes as plain text, one per line. A built-in parser reads the number, description and
+            time from each line — e.g. <code>1 - INT. KITCHEN - DAY - 8:00am</code>. Runs locally, no internet.
           </p>
           <textarea
             value={text}
@@ -375,74 +388,93 @@ function SheetView({ sheet }: { sheet: CallSheet }) {
 
   return (
     <main className="sheet" id="printable">
-      <div className="sheet-paper">
-        <div className="sheet-head">
-          <div>
-            <div className="sheet-kicker">CALL SHEET</div>
-            <h1 className="sheet-title">{sheet.title || "Untitled Shoot"}</h1>
+      <div className="cs">
+        {/* masthead */}
+        <div className="cs-top">
+          <div className="cs-titleblock">
+            <div className="cs-super">CALL SHEET</div>
+            <div className="cs-title">{sheet.title || "Untitled Shoot"}</div>
           </div>
-          <div className="call-badge">
-            <span className="call-label">GENERAL CALL</span>
-            <span className="call-time">{sheet.generalCall ? formatTime(sheet.generalCall) : "—"}</span>
+          <div className="cs-callbox">
+            <div className="cs-callbox-label">CREW CALL</div>
+            <div className="cs-callbox-time">{sheet.generalCall ? formatTime(sheet.generalCall) : "—"}</div>
           </div>
         </div>
 
-        <div className="sheet-meta">
-          <Meta label="Date" value={formatDate(sheet.date)} />
-          <Meta label="Location" value={sheet.location || "—"} />
-          <Meta label="Scenes" value={String(sheet.scenes.length)} />
-          <Meta label="Cast" value={String(sheet.cast.length)} />
+        {/* info strip */}
+        <div className="cs-info">
+          <InfoCell label="Date" value={formatDate(sheet.date)} />
+          <InfoCell label="Day" value={weekday(sheet.date)} />
+          <InfoCell label="Location" value={sheet.location || "—"} grow />
+          <InfoCell label="Scenes" value={String(sheet.scenes.length)} />
+          <InfoCell label="Cast" value={String(sheet.cast.length)} />
         </div>
 
-        <SheetBlock title="Scenes">
-          {scenes.length === 0 ? (
-            <p className="empty">No scenes added.</p>
-          ) : (
-            <table className="tbl">
-              <thead>
-                <tr><th className="t-time">Time</th><th className="t-num">Scene</th><th>Description</th></tr>
-              </thead>
-              <tbody>
-                {scenes.map((s) => (
-                  <tr key={s.id}>
-                    <td className="t-time">{s.time ? formatTime(s.time) : "—"}</td>
-                    <td className="t-num">#{s.number || "—"}</td>
-                    <td>{s.description || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </SheetBlock>
-
-        <SheetBlock title="Cast">
-          {cast.length === 0 ? (
-            <p className="empty">No cast added.</p>
-          ) : (
-            <table className="tbl">
-              <thead>
-                <tr><th className="t-time">Call</th><th>Name</th><th>Character</th></tr>
-              </thead>
-              <tbody>
-                {cast.map((c) => (
-                  <tr key={c.id}>
-                    <td className="t-time">{c.callTime ? formatTime(c.callTime) : "—"}</td>
-                    <td>{c.name || "—"}</td>
-                    <td>{c.character || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </SheetBlock>
-
-        {sheet.notes.trim() && (
-          <SheetBlock title="Notes">
-            <p className="notes">{sheet.notes}</p>
-          </SheetBlock>
+        {/* scenes */}
+        <div className="cs-section-label">Shooting Schedule</div>
+        {scenes.length === 0 ? (
+          <div className="cs-empty">No scenes scheduled.</div>
+        ) : (
+          <table className="cs-table">
+            <colgroup>
+              <col className="c-time" />
+              <col className="c-scene" />
+              <col />
+            </colgroup>
+            <thead>
+              <tr><th>Time</th><th>Sc&nbsp;#</th><th>Set / Description</th></tr>
+            </thead>
+            <tbody>
+              {scenes.map((s) => (
+                <tr key={s.id}>
+                  <td className="mono bold">{s.time ? formatTime(s.time) : "—"}</td>
+                  <td className="bold center">{s.number || "—"}</td>
+                  <td className="slug">{s.description || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
 
-        <div className="sheet-foot">Have a safe, on-time shoot. Made with the Call Sheet app.</div>
+        {/* cast */}
+        <div className="cs-section-label">Cast &amp; Call Times</div>
+        {cast.length === 0 ? (
+          <div className="cs-empty">No cast listed.</div>
+        ) : (
+          <table className="cs-table">
+            <colgroup>
+              <col className="c-num" />
+              <col className="c-time" />
+              <col />
+              <col />
+            </colgroup>
+            <thead>
+              <tr><th>#</th><th>Call</th><th>Cast Member</th><th>Character</th></tr>
+            </thead>
+            <tbody>
+              {cast.map((c, i) => (
+                <tr key={c.id}>
+                  <td className="center muted-cell">{i + 1}</td>
+                  <td className="mono bold">{c.callTime ? formatTime(c.callTime) : "—"}</td>
+                  <td className="bold">{c.name || "—"}</td>
+                  <td>{c.character || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {sheet.notes.trim() && (
+          <>
+            <div className="cs-section-label">Notes</div>
+            <div className="cs-notes">{sheet.notes}</div>
+          </>
+        )}
+
+        <div className="cs-foot">
+          <span>{sheet.title || "Call Sheet"}</span>
+          <span>Times shown in day order · Have a safe, on-time shoot</span>
+        </div>
       </div>
     </main>
   );
@@ -459,21 +491,12 @@ function Field(props: { label: string; wide?: boolean; children: React.ReactNode
   );
 }
 
-function Meta(props: { label: string; value: string }) {
+function InfoCell(props: { label: string; value: string; grow?: boolean }) {
   return (
-    <div className="meta-item">
-      <div className="meta-label">{props.label}</div>
-      <div className="meta-value">{props.value}</div>
+    <div className={props.grow ? "cs-info-cell grow" : "cs-info-cell"}>
+      <div className="cs-info-label">{props.label}</div>
+      <div className="cs-info-value">{props.value}</div>
     </div>
-  );
-}
-
-function SheetBlock(props: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="sheet-block">
-      <h2 className="block-title">{props.title}</h2>
-      {props.children}
-    </section>
   );
 }
 

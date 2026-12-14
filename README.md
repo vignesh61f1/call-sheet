@@ -17,9 +17,9 @@ Live-feel single page. No sign-in. Everything saves in your browser
 - **Clean call sheet** — a tabbed "Call Sheet" view, laid out like printed paper,
   with scenes and cast **sorted into time order** automatically. Opens fine on a phone.
 - **AI helper** — paste a scene list as plain text and it fills the sheet for you.
-- **Share** — uses the native share sheet on mobile, or copies a tidy text
-  version to the clipboard on desktop.
-- **Print** — a dedicated print stylesheet renders the sheet as clean paper
+- **Copy link** — copies a shareable URL with the whole sheet encoded in it;
+  opening that link on another device rebuilds the sheet (no server needed).
+- **Print** — a dedicated print stylesheet renders the sheet as clean A4 paper
   (print or "Save as PDF").
 
 All four assignment "extras" are included: automated tests, the AI helper,
@@ -52,12 +52,17 @@ accounts, no network calls — data lives in `localStorage` only.
 
 ---
 
-## The AI helper
+## The scene importer ("AI helper")
 
-Open the **✨ AI helper** card and paste scenes, one per line. It reads the
+Open the **⚡ Quick import** card and paste scenes, one per line. It reads the
 scene number, description and time from each line and shows a live preview
-before you add them. It is a deterministic, rules-based parser (no API key, no
-network), so it works offline and is fully unit-tested.
+before you add them.
+
+To be clear about what it is: this is a **deterministic, rules-based parser**
+(regex in `src/parser.ts` + time normalisation in `src/time.ts`). There is **no
+LLM, no API key and no network call** — it runs entirely in the browser, which
+is why it works offline and is fully unit-tested. The brief called this feature
+an "AI helper", so the name is kept, but the implementation is plain parsing.
 
 It understands loose, real-world formats, e.g.:
 
