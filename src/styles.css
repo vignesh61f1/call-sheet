@@ -146,6 +146,16 @@ input[type="time"]:hover::-webkit-calendar-picker-indicator { opacity: 0.9; back
 
 /* --------------------------- scene importer ----------------------------- */
 
+.card.ai .card-bar { gap: 10px; flex-wrap: wrap; }
+.card.ai .card-bar .btn { margin-left: auto; }
+.ai-chip { display: inline-flex; align-items: center; gap: 6px; font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-soft); background: var(--surface); border: 1px solid var(--line); padding: 3px 9px; border-radius: 999px; }
+.ai-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.ai-chip .dot.on { background: #2e9e5b; box-shadow: 0 0 0 3px rgba(46, 158, 91, 0.15); }
+.cap-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+.cap-list li { font-size: 13.5px; color: var(--ink-soft); line-height: 1.5; }
+.cap-list li b { color: var(--ink); font-weight: 600; }
+.cap-list .cap-off { opacity: 0.5; }
+.ai-error { font-size: 13px; color: #a12020; background: #fbeaea; border: 1px solid #f1c9c9; border-radius: var(--r-sm); padding: 9px 12px; }
 .ai-body { display: flex; flex-direction: column; gap: 12px; }
 .hint { color: var(--ink-soft); font-size: 13.5px; margin: 0; line-height: 1.6; }
 .hint code { background: var(--surface-2); border: 1px solid var(--line); padding: 1px 6px; border-radius: 5px; color: var(--ink); font-family: var(--mono); font-size: 12px; }

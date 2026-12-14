@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CallSheet, Scene, CastMember } from "./types";
 import { loadSheet, saveSheet } from "./storage";
 import { parseScenes, sceneTags } from "./parser";
+import { aiEnabled, aiModelLabel, aiParseScenes, aiGenerateSheet } from "./ai";
 import { formatTime, timeKey } from "./time";
 
 /* ----------------------------- small helpers ----------------------------- */
@@ -51,6 +52,8 @@ function shareUrl(s: CallSheet): string {
 /* --------------------------------- app ----------------------------------- */
 
 type View = "edit" | "sheet";
+
+type GeneratedSheet = { title: string; location: string; scenes: Scene[]; cast: CastMember[] };
 
 export default function App() {
   const [sheet, setSheet] = useState<CallSheet>(() => {
@@ -133,9 +136,19 @@ export default function App() {
           addCast={addCast}
           updateCast={updateCast}
           removeCast={removeCast}
-          onImport={(scenes) => {
+          onImportScenes={(scenes) => {
             patch({ scenes: [...sheet.scenes, ...scenes] });
             flash(`Added ${scenes.length} scene${scenes.length === 1 ? "" : "s"}`);
+          }}
+          onGenerated={(r) => {
+            setSheet((s) => ({
+              ...s,
+              title: s.title && s.title !== "Untitled Shoot" ? s.title : r.title || s.title,
+              location: s.location || r.location,
+              scenes: [...s.scenes, ...r.scenes],
+              cast: [...s.cast, ...r.cast],
+            }));
+            flash(`Drafted ${r.scenes.length} scene${r.scenes.length === 1 ? "" : "s"} and ${r.cast.length} cast`);
           }}
         />
       ) : (
@@ -198,7 +211,8 @@ function Editor(props: {
   addCast: () => void;
   updateCast: (id: string, p: Partial<CastMember>) => void;
   removeCast: (id: string) => void;
-  onImport: (scenes: Scene[]) => void;
+  onImportScenes: (scenes: Scene[]) => void;
+  onGenerated: (r: GeneratedSheet) => void;
 }) {
   const { sheet } = props;
   return (
@@ -231,7 +245,7 @@ function Editor(props: {
         </div>
       </section>
 
-      <AiHelper onImport={props.onImport} />
+      <AiHelper onImportScenes={props.onImportScenes} onGenerated={props.onGenerated} />
 
       <section className="card">
         <div className="card-bar">
@@ -322,34 +336,74 @@ function Editor(props: {
   );
 }
 
-/* ------------------------------- AI helper -------------------------------- */
+/* ------------------------- scene importer + AI --------------------------- */
 
-function AiHelper(props: { onImport: (scenes: Scene[]) => void }) {
+function AiHelper(props: {
+  onImportScenes: (scenes: Scene[]) => void;
+  onGenerated: (r: GeneratedSheet) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  const [busy, setBusy] = useState<"" | "parse" | "generate">("");
+  const [error, setError] = useState("");
   const preview = useMemo(() => (text.trim() ? parseScenes(text) : []), [text]);
+  const ai = aiEnabled();
+
+  async function run(kind: "parse" | "generate") {
+    if (!text.trim() || busy) return;
+    setBusy(kind);
+    setError("");
+    try {
+      if (kind === "parse") {
+        const scenes = await aiParseScenes(text);
+        if (!scenes.length) throw new Error("AI found no scenes in that text.");
+        props.onImportScenes(scenes);
+      } else {
+        const result = await aiGenerateSheet(text);
+        props.onGenerated(result);
+      }
+      setText("");
+      setOpen(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy("");
+    }
+  }
 
   return (
     <section className="card ai">
       <div className="card-bar">
-        <span className="bar-label"><ImportIcon /> Scene importer — paste a list</span>
+        <span className="bar-label"><ImportIcon /> Scene importer</span>
+        <span className="ai-chip" title={ai ? `Model: ${aiModelLabel()}` : "Set VITE_OPENAI_API_KEY in .env"}>
+          <span className={ai ? "dot on" : "dot"} aria-hidden />
+          {ai ? `AI on · ${aiModelLabel()}` : "AI off · local parser"}
+        </span>
         <button className="btn small ghost" onClick={() => setOpen((o) => !o)}>{open ? "Hide" : "Open"}</button>
       </div>
+
       {open && (
         <div className="card-body ai-body">
-          <p className="hint">
-            Paste scenes as plain text, one per line. A built-in parser reads the number, description and
-            time from each line — e.g. <code>1 - INT. KITCHEN - DAY - 8:00am</code>. Runs locally, no internet.
-          </p>
+          <ul className="cap-list">
+            <li><b>Import list</b> — paste a plain-text scene list; parsed instantly, offline. Always available.</li>
+            <li className={ai ? "" : "cap-off"}><b>Smart import (AI)</b> — pull scenes out of messy notes or an email, with clean sluglines and times.</li>
+            <li className={ai ? "" : "cap-off"}><b>Generate day (AI)</b> — describe a premise and get a draft title, scenes and cast to edit.</li>
+          </ul>
+
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={5}
-            placeholder={"1 - INT. KITCHEN - DAY - 8:00am\nScene 2: Car chase on the bridge, 14:30\n3. Rooftop confrontation @ 6pm"}
+            placeholder={
+              ai
+                ? "Paste a scene list, OR describe the day, e.g. 'A tense one-day heist thriller in a Mumbai bank, dawn to dusk.'"
+                : "1 - INT. KITCHEN - DAY - 8:00am\nScene 2: Car chase on the bridge, 14:30\n3. Rooftop confrontation @ 6pm"
+            }
           />
+
           {preview.length > 0 && (
             <div className="ai-preview">
-              <div className="ai-preview-head">Detected {preview.length} scene{preview.length === 1 ? "" : "s"}:</div>
+              <div className="ai-preview-head">Local parser sees {preview.length} scene{preview.length === 1 ? "" : "s"}:</div>
               <ul>
                 {preview.map((s) => (
                   <li key={s.id}>
@@ -360,20 +414,28 @@ function AiHelper(props: { onImport: (scenes: Scene[]) => void }) {
               </ul>
             </div>
           )}
+
+          {error && <div className="ai-error" role="alert">{error}</div>}
+
           <div className="ai-actions">
-            <button
-              className="btn"
-              disabled={preview.length === 0}
-              onClick={() => {
-                props.onImport(parseScenes(text));
-                setText("");
-                setOpen(false);
-              }}
-            >
-              Add {preview.length || ""} to sheet
+            <button className="btn" disabled={!!busy || preview.length === 0} onClick={() => { props.onImportScenes(parseScenes(text)); setText(""); setOpen(false); }}>
+              Import list {preview.length ? `(${preview.length})` : ""}
             </button>
-            <button className="btn ghost" onClick={() => setText("")}>Clear</button>
+            <button className="btn ghost" disabled={!ai || !!busy || !text.trim()} onClick={() => run("parse")}>
+              {busy === "parse" ? "Thinking…" : "Smart import (AI)"}
+            </button>
+            <button className="btn ghost" disabled={!ai || !!busy || !text.trim()} onClick={() => run("generate")}>
+              {busy === "generate" ? "Drafting…" : "Generate day (AI)"}
+            </button>
+            <button className="btn ghost" disabled={!!busy} onClick={() => { setText(""); setError(""); }}>Clear</button>
           </div>
+
+          {!ai && (
+            <p className="hint">
+              Want the AI actions? Add <code>VITE_OPENAI_API_KEY=sk-…</code> to a <code>.env</code> file
+              (see <code>.env.example</code>) and restart <code>npm run dev</code>. The app works fully without it.
+            </p>
+          )}
         </div>
       )}
     </section>

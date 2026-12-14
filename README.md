@@ -52,29 +52,53 @@ accounts, no network calls — data lives in `localStorage` only.
 
 ---
 
-## The scene importer ("AI helper")
+## The scene importer + optional AI
 
-Open the **⚡ Quick import** card and paste scenes, one per line. It reads the
-scene number, description and time from each line and shows a live preview
-before you add them.
+Open the **Scene importer** card. It has three capabilities; the status chip on
+the card shows whether AI is on.
 
-To be clear about what it is: this is a **deterministic, rules-based parser**
-(regex in `src/parser.ts` + time normalisation in `src/time.ts`). There is **no
-LLM, no API key and no network call** — it runs entirely in the browser, which
-is why it works offline and is fully unit-tested. The brief called this feature
-an "AI helper", so the name is kept, but the implementation is plain parsing.
+1. **Import list** (always on, offline). Paste scenes as plain text, one per
+   line. A deterministic, rules-based parser (regex in `src/parser.ts` + time
+   normalisation in `src/time.ts`) reads the number, description and time and
+   shows a live preview — no LLM, no key, no network, fully unit-tested.
 
-It understands loose, real-world formats, e.g.:
+   ```
+   1 - INT. KITCHEN - DAY - 8:00am
+   Scene 2: Car chase on the bridge, 14:30
+   3. Rooftop confrontation @ 6pm
+   ```
 
+2. **Smart import (AI)** — pull scenes out of messy notes or an email into clean
+   sluglines and 24h times, beyond what regex can do.
+
+3. **Generate day (AI)** — describe a premise / logline and get a drafted title,
+   location, scenes and cast to edit.
+
+Times are normalised from many spellings (`7pm`, `7:30 PM`, `0730`, `14:30`) to a
+canonical 24h value, then shown in a friendly 12h label. The call sheet also
+auto-derives the standard **I/E** (INT/EXT) and **D/N** (DAY/NIGHT) schedule
+columns from each scene heading — no extra typing.
+
+### Turning AI on
+
+The AI actions light up the moment an OpenAI-compatible key is present. Copy the
+example env file, add your key, and restart the dev server:
+
+```bash
+cp .env.example .env
+#   VITE_OPENAI_API_KEY=sk-...
+#   VITE_AI_BASE_URL=https://api.openai.com/v1   (optional)
+#   VITE_AI_MODEL=gpt-4o-mini                     (optional)
+npm run dev
 ```
-1 - INT. KITCHEN - DAY - 8:00am
-Scene 2: Car chase on the bridge, 14:30
-3. Rooftop confrontation @ 6pm
-Breakfast scene 0730
-```
 
-Times are normalised from many spellings (`7pm`, `7:30 PM`, `0730`, `14:30`) to
-a canonical 24h value, then displayed in a friendly 12h label.
+It is OpenAI-compatible, so the base URL also works with Azure OpenAI,
+OpenRouter, or a local LLM. The app is **fully usable without a key** — the
+local parser covers the core requirement.
+
+> Security note: a Vite client bundle exposes `VITE_*` values to the browser.
+> That's fine for this local/demo assignment, but a production build should
+> proxy AI calls through a small backend instead of shipping a real key.
 
 ---
 
@@ -83,13 +107,13 @@ a canonical 24h value, then displayed in a friendly 12h label.
 This project was built with an AI coding agent (**Hermes Agent**). AI was used to:
 
 - Scaffold the Vite + React + TypeScript project and the component structure.
-- Write the time-normalisation and plain-text scene-parsing logic, plus their
+- Write the time-normalisation, scene-parsing and AI-coercion logic, plus their
   Vitest unit tests.
-- Design the cinematic dark UI and the print/share behaviour.
+- Design the real-world call-sheet UI and the print / copy-link behaviour.
 
 Every file was reviewed, the type-check (`tsc`) and the full test suite were run,
-and the UI was verified in a real browser (screenshots, time-order checks)
-before completion.
+and the UI was verified in a real browser (desktop + mobile screenshots,
+time-order and responsiveness checks) before completion.
 
 ---
 
@@ -99,9 +123,10 @@ before completion.
 src/
   types.ts        data model + empty sheet
   time.ts         time parse / format / sort helpers
-  parser.ts       AI helper — plain text -> scenes
+  parser.ts       plain text -> scenes; I/E + D/N derivation
+  ai.ts           optional AI layer (off unless VITE_OPENAI_API_KEY is set)
   storage.ts      localStorage load / save
   App.tsx         UI: editor + clean call-sheet view
-  styles.css      cinematic theme + responsive + print rules
-  *.test.ts       Vitest unit tests (12 tests)
+  styles.css      theme + responsive + print rules
+  *.test.ts       Vitest unit tests (18 tests)
 ```
