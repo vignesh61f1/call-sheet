@@ -158,7 +158,7 @@ function Header(props: {
   return (
     <header className="topbar no-print">
       <div className="brand">
-        <span className="clap" aria-hidden>🎬</span>
+        <Clapper />
         <span className="brand-name">Call&nbsp;Sheet</span>
       </div>
       <div className="tabs" role="tablist">
@@ -332,7 +332,7 @@ function AiHelper(props: { onImport: (scenes: Scene[]) => void }) {
   return (
     <section className="card ai">
       <div className="card-bar">
-        <span>⚡ Quick import — paste a scene list</span>
+        <span className="bar-label"><ImportIcon /> Scene importer — paste a list</span>
         <button className="btn small ghost" onClick={() => setOpen((o) => !o)}>{open ? "Hide" : "Open"}</button>
       </div>
       {open && (
@@ -499,6 +499,32 @@ function InfoCell(props: { label: string; value: string; grow?: boolean }) {
     </div>
   );
 }
+
+/* -------------------------------- icons ---------------------------------- */
+
+function Clapper() {
+  return (
+    <svg className="logo-mark" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect x="2.5" y="8.5" width="19" height="12" rx="1.6" fill="currentColor" opacity="0.12" />
+      <rect x="2.5" y="8.5" width="19" height="12" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M3 8.5 L7 4.2 L10 6.1 L6 10.4 Z M9 5.4 L13 3.1 L16 5 L12 7.3 Z M15 4.3 L19 2 L21.5 4 L18 6.2 Z"
+        fill="currentColor" />
+    </svg>
+  );
+}
+
+function ImportIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+      fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3v12" />
+      <path d="M8 11l4 4 4-4" />
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </svg>
+  );
+}
+
+/* --------------------------------- inputs -------------------------------- */
 
 /**
  * Time input that accepts loose typing ("7pm", "730", "14:30") and normalizes
