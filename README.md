@@ -116,11 +116,12 @@ checks) before completion.
 
 ```
 src/
+  main.tsx     app entry (mounts React)
+  App.tsx      UI: editor + clean call-sheet view
   types.ts     data model + empty sheet
   time.ts      time parse / format / sort helpers
   parser.ts    plain text -> scenes; I/E + D/N derivation
   ai.ts        optional AI layer — GPT / Claude / Gemini, off unless a key is set
   storage.ts   localStorage load / save
-  App.tsx      UI: editor + clean call-sheet view
   styles.css   theme + responsive + print rules
 ```
