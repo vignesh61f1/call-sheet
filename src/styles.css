@@ -24,9 +24,9 @@
   --shadow: 0 1px 2px rgba(16, 18, 22, 0.05), 0 14px 34px -14px rgba(16, 18, 22, 0.16);
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
 
-  --sans: "Archivo", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --cond: "Archivo Narrow", "Archivo", "Arial Narrow", sans-serif;
-  --mono: "Courier Prime", ui-monospace, "Courier New", monospace;
+  --sans: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --cond: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Courier New", monospace;
 }
 
 * { box-sizing: border-box; }
@@ -121,12 +121,22 @@ input:focus, textarea:focus {
 textarea { resize: vertical; font-family: var(--sans); line-height: 1.55; }
 ::placeholder { color: #aab0b8; }
 
+/* native date & time pickers — consistent look + tinted picker affordance */
+input[type="date"], input[type="time"] { font-variant-numeric: tabular-nums; cursor: pointer; min-height: 42px; }
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer; opacity: 0.5; filter: grayscale(1);
+  padding: 2px; border-radius: 4px; transition: opacity 0.15s var(--ease), background 0.15s;
+}
+input[type="date"]:hover::-webkit-calendar-picker-indicator,
+input[type="time"]:hover::-webkit-calendar-picker-indicator { opacity: 0.9; background: var(--surface-2); }
+
 /* ------------------------------ edit rows ------------------------------- */
 
 .rows { display: flex; flex-direction: column; gap: 8px; }
 .editrow { display: grid; align-items: center; gap: 8px; }
-.scene-row { grid-template-columns: 64px 1fr 110px 36px; }
-.cast-row { grid-template-columns: 1fr 1fr 110px 36px; }
+.scene-row { grid-template-columns: 64px 1fr 124px 36px; }
+.cast-row { grid-template-columns: 1fr 1fr 124px 36px; }
 .editrow.head {
   font-size: 11px; letter-spacing: 0.6px; text-transform: uppercase;
   color: var(--muted); font-weight: 600; padding: 2px 2px 0;
@@ -161,7 +171,7 @@ textarea { resize: vertical; font-family: var(--sans); line-height: 1.55; }
 .cs-top { display: flex; align-items: stretch; justify-content: space-between; border-bottom: 1.5px solid var(--paper-rule); }
 .cs-titleblock { padding: 22px 24px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
 .cs-super { font-family: var(--cond); font-weight: 600; font-size: 12px; letter-spacing: 4px; text-transform: uppercase; color: var(--accent); }
-.cs-title { font-family: var(--cond); font-weight: 700; font-size: 32px; line-height: 1.04; text-transform: uppercase; letter-spacing: 0.3px; margin-top: 3px; overflow-wrap: anywhere; }
+.cs-title { font-family: var(--cond); font-weight: 700; font-size: 31px; line-height: 1.05; text-transform: uppercase; letter-spacing: -0.4px; margin-top: 3px; overflow-wrap: anywhere; }
 .cs-callbox {
   background: var(--paper-ink); color: #fff; flex: 0 0 auto;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -242,8 +252,8 @@ textarea { resize: vertical; font-family: var(--sans); line-height: 1.55; }
   .cs-info { flex-wrap: wrap; }
   .cs-info-cell { flex: 1 1 50%; border-bottom: 1px solid var(--paper-faint); }
   .cs-info-cell.grow { flex: 1 1 100%; }
-  .scene-row { grid-template-columns: 50px 1fr 88px 34px; }
-  .cast-row { grid-template-columns: 1fr 1fr 88px 34px; }
+  .scene-row { grid-template-columns: 50px 1fr 108px 34px; }
+  .cast-row { grid-template-columns: 1fr 1fr 108px 34px; }
   .cs-table { font-size: 13.5px; }
   .cs-table td, .cs-table thead th { padding: 8px 10px; }
 }

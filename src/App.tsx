@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CallSheet, Scene, CastMember } from "./types";
 import { loadSheet, saveSheet } from "./storage";
 import { parseScenes } from "./parser";
-import { formatTime, normalizeTime, timeKey } from "./time";
+import { formatTime, timeKey } from "./time";
 
 /* ----------------------------- small helpers ----------------------------- */
 
@@ -527,35 +527,17 @@ function ImportIcon() {
 /* --------------------------------- inputs -------------------------------- */
 
 /**
- * Time input that accepts loose typing ("7pm", "730", "14:30") and normalizes
- * to "HH:MM" on blur/Enter. Shows the friendly label while not focused.
+ * Native time picker bound to the internal "HH:MM" (24h) value. The browser
+ * renders its own clock / spinner UI; the sheet view re-labels it in 12h.
  */
 function TimeInput(props: { value: string; onCommit: (v: string) => void }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(props.value);
-
-  function commit() {
-    const norm = normalizeTime(draft);
-    props.onCommit(norm);
-    setDraft(norm);
-    setEditing(false);
-  }
-
   return (
     <input
+      type="time"
       className="time"
       aria-label="Time"
-      value={editing ? draft : props.value ? formatTime(props.value) : ""}
-      placeholder="Time"
-      onFocus={() => {
-        setDraft(props.value);
-        setEditing(true);
-      }}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-      }}
+      value={props.value}
+      onChange={(e) => props.onCommit(e.target.value)}
     />
   );
 }
