@@ -71,10 +71,13 @@ does. Times are normalised from many spellings (`7pm`, `7:30 PM`, `0730`,
 auto-derives the standard **I/E** (INT/EXT) and **D/N** (DAY/NIGHT) schedule
 columns from each scene heading — no extra typing.
 
-### Turning AI on
+### Turning AI on (optional)
 
-The AI actions light up the moment a key is present. Paste a raw key from **any**
-of the three major providers — each is routed to its own native API:
+AI is **off by default and the app is fully usable without it.** The provider
+call runs **server-side**, so no API key ever reaches the browser. Set **one**
+key and the two AI buttons light up (the status chip reads e.g. `AI on · GPT`).
+
+**Local:**
 
 ```bash
 cp .env.example .env
@@ -82,19 +85,27 @@ cp .env.example .env
 #   OPENAI_API_KEY=sk-...         -> GPT     (default gpt-4o-mini)
 #   ANTHROPIC_API_KEY=sk-ant-...  -> Claude  (default claude-3-5-sonnet-latest)
 #   GEMINI_API_KEY=...            -> Gemini  (default gemini-1.5-flash)
-# optional: AI_MODEL=... to pick a specific model
 npm run dev
 ```
 
-Prefer one key for everything? Point the OpenAI slot at an OpenAI-compatible
-gateway like OpenRouter (`AI_BASE_URL=https://openrouter.ai/api/v1`,
-`AI_MODEL=anthropic/claude-3.5-sonnet`) — local LLMs (Ollama/LM Studio) and Azure
-work the same way. The app is **fully usable without a key** — the local parser
-covers the core requirement.
+`npm run dev` serves `/api/ai` from a small Vite dev endpoint that reads `.env`
+**in the Node server** — the key stays server-side.
 
-> Security note: a Vite client bundle exposes these values to the browser.
-> Fine for this local/demo assignment, but a production build should proxy AI
-> calls through a small backend instead of shipping a real key.
+**Hosted (Netlify or Vercel):** deploy the repo and set the same variable in the
+host's **Environment Variables**. No code change needed:
+
+- **Netlify** — `netlify.toml` points at `netlify/functions/ai.ts` and rewrites
+  `/api/*` to it.
+- **Vercel** — `api/ai.ts` is auto-served at `/api/ai`.
+
+Both read the key from `process.env` at request time, so it is never bundled
+into the public client. (A plain static host with no functions — e.g. GitHub
+Pages — simply shows AI as off.) Optional `AI_MODEL` picks a model; `AI_BASE_URL`
+points the OpenAI slot at an OpenAI-compatible gateway (OpenRouter, Azure, local).
+
+> Security: never commit a real key. `.env` is gitignored; only `.env.example`
+> is tracked. Keys live in your local `.env` or the host's env vars — never in
+> the browser bundle.
 
 ---
 
@@ -121,7 +132,14 @@ src/
   types.ts     data model + empty sheet
   time.ts      time parse / format / sort helpers
   parser.ts    plain text -> scenes; I/E + D/N derivation
-  ai.ts        optional AI layer — GPT / Claude / Gemini, off unless a key is set
+  ai.ts        thin AI client — talks to /api/ai, no key in the browser
   storage.ts   localStorage load / save
   styles.css   theme + responsive + print rules
+api/
+  _core.ts     server-side AI logic (provider calls; reads key from env)
+  ai.ts        Vercel function  -> /api/ai
+netlify/
+  functions/
+    ai.ts      Netlify function -> /api/ai (via netlify.toml)
+vite.config.ts dev-only /api/ai endpoint so `npm run dev` has AI too
 ```

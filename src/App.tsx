@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { CallSheet, Scene, CastMember } from "./types";
 import { loadSheet, saveSheet } from "./storage";
 import { parseScenes, sceneTags } from "./parser";
-import { aiEnabled, aiModelLabel, aiParseScenes, aiGenerateSheet } from "./ai";
+import { fetchAiStatus, aiParseScenes, aiGenerateSheet } from "./ai";
 import { formatTime, timeKey } from "./time";
 
 /* ----------------------------- small helpers ----------------------------- */
@@ -347,7 +347,15 @@ function AiHelper(props: {
   const [busy, setBusy] = useState<"" | "parse" | "generate">("");
   const [error, setError] = useState("");
   const preview = useMemo(() => (text.trim() ? parseScenes(text) : []), [text]);
-  const ai = aiEnabled();
+  const [ai, setAi] = useState(false);
+  const [aiLabel, setAiLabel] = useState("");
+  useEffect(() => {
+    let live = true;
+    fetchAiStatus().then((s) => {
+      if (live) { setAi(s.enabled); setAiLabel(s.label); }
+    });
+    return () => { live = false; };
+  }, []);
 
   async function run(kind: "parse" | "generate") {
     if (!text.trim() || busy) return;
@@ -375,9 +383,9 @@ function AiHelper(props: {
     <section className="card ai">
       <div className="card-bar">
         <span className="bar-label"><ImportIcon /> Scene importer</span>
-        <span className="ai-chip" title={ai ? `Model: ${aiModelLabel()}` : "Set VITE_OPENAI_API_KEY in .env"}>
+        <span className="ai-chip" title={ai ? aiLabel : "Set a provider key in .env (local) or your host's env vars"}>
           <span className={ai ? "dot on" : "dot"} aria-hidden />
-          {ai ? `AI on · ${aiModelLabel()}` : "AI off · local parser"}
+          {ai ? `AI on · ${aiLabel}` : "AI off · local parser"}
         </span>
         <button className="btn small ghost" onClick={() => setOpen((o) => !o)}>{open ? "Hide" : "Open"}</button>
       </div>
