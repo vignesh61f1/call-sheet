@@ -61,7 +61,7 @@ function uid(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/** Map loosely-typed AI output into clean Scene rows (pure — unit tested). */
+/** Map loosely-typed AI output into clean Scene rows. */
 export function coerceScenes(raw: unknown): Scene[] {
   const arr = Array.isArray(raw) ? raw : [];
   const out: Scene[] = [];
@@ -77,7 +77,7 @@ export function coerceScenes(raw: unknown): Scene[] {
   return out;
 }
 
-/** Map loosely-typed AI output into clean Cast rows (pure — unit tested). */
+/** Map loosely-typed AI output into clean Cast rows. */
 export function coerceCast(raw: unknown): CastMember[] {
   const arr = Array.isArray(raw) ? raw : [];
   const out: CastMember[] = [];
