@@ -421,23 +421,18 @@ function AiHelper(props: {
             <button className="btn" disabled={!!busy || preview.length === 0} onClick={() => { props.onImportScenes(parseScenes(text)); setText(""); setOpen(false); }}>
               Import list {preview.length ? `(${preview.length})` : ""}
             </button>
-            <button className="btn ghost" disabled={!ai || !!busy || !text.trim()} onClick={() => run("parse")}>
-              {busy === "parse" ? "Thinking…" : "Smart import (AI)"}
-            </button>
-            <button className="btn ghost" disabled={!ai || !!busy || !text.trim()} onClick={() => run("generate")}>
-              {busy === "generate" ? "Drafting…" : "Generate day (AI)"}
-            </button>
+            <span className="tip" title={(ai ? "" : "Enable by adding one API key to .env, then restart. ") + "Smart import (AI): reads messy pasted text — emails, prose, rough notes — and extracts clean scenes (sluglines + times) the plain parser can't."}>
+              <button className="btn ghost" disabled={!ai || !!busy || !text.trim()} onClick={() => run("parse")}>
+                {busy === "parse" ? "Thinking…" : "Smart import (AI)"}
+              </button>
+            </span>
+            <span className="tip" title={(ai ? "" : "Enable by adding one API key to .env, then restart. ") + "Generate day (AI): describe the shoot in one sentence and it drafts a whole sheet — title, location, scenes and cast — for you to edit."}>
+              <button className="btn ghost" disabled={!ai || !!busy || !text.trim()} onClick={() => run("generate")}>
+                {busy === "generate" ? "Drafting…" : "Generate day (AI)"}
+              </button>
+            </span>
             <button className="btn ghost" disabled={!!busy} onClick={() => { setText(""); setError(""); }}>Clear</button>
           </div>
-
-          {!ai && (
-            <p className="hint">
-              Want the AI actions? Add one API key — <code>VITE_OPENAI_API_KEY</code> (GPT),
-              <code>VITE_ANTHROPIC_API_KEY</code> (Claude) or <code>VITE_GEMINI_API_KEY</code> (Gemini) —
-              to a <code>.env</code> file (see <code>.env.example</code>) and restart <code>npm run dev</code>.
-              The app works fully without it.
-            </p>
-          )}
         </div>
       )}
     </section>

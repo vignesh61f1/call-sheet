@@ -16,14 +16,12 @@ Live-feel single page. No sign-in. Everything saves in your browser
 - **Cast** — name, character, individual call time.
 - **Clean call sheet** — a tabbed "Call Sheet" view, laid out like printed paper,
   with scenes and cast **sorted into time order** automatically. Opens fine on a phone.
-- **AI helper** — paste a scene list as plain text and it fills the sheet for you.
+- **Scene importer** — paste a scene list as plain text and it fills the sheet
+  for you (optional AI actions on top — see below).
 - **Copy link** — copies a shareable URL with the whole sheet encoded in it;
   opening that link on another device rebuilds the sheet (no server needed).
 - **Print** — a dedicated print stylesheet renders the sheet as clean A4 paper
   (print or "Save as PDF").
-
-All four assignment "extras" are included: automated tests, the AI helper,
-share, and print.
 
 ---
 
@@ -41,26 +39,19 @@ npm run build      # type-checks (tsc) then builds to dist/
 npm run preview
 ```
 
-Run the tests:
-
-```bash
-npm test
-```
-
-**Stack:** React 18 + TypeScript + Vite. Tests with Vitest. No backend, no
-accounts, no network calls — data lives in `localStorage` only.
+**Stack:** React 18 + TypeScript + Vite. No backend, no accounts — data lives in
+`localStorage` only.
 
 ---
 
 ## The scene importer + optional AI
 
-Open the **Scene importer** card. It has three capabilities; the status chip on
-the card shows whether AI is on.
+Open the **Scene importer** card. The status chip shows whether AI is on.
 
 1. **Import list** (always on, offline). Paste scenes as plain text, one per
    line. A deterministic, rules-based parser (regex in `src/parser.ts` + time
    normalisation in `src/time.ts`) reads the number, description and time and
-   shows a live preview — no LLM, no key, no network, fully unit-tested.
+   shows a live preview — no LLM, no key, no network.
 
    ```
    1 - INT. KITCHEN - DAY - 8:00am
@@ -68,42 +59,42 @@ the card shows whether AI is on.
    3. Rooftop confrontation @ 6pm
    ```
 
-2. **Smart import (AI)** — pull scenes out of messy notes or an email into clean
-   sluglines and 24h times, beyond what regex can do.
+2. **Smart import (AI)** — reads messy pasted text (emails, prose, rough notes)
+   and extracts clean scenes beyond what regex can do.
 
-3. **Generate day (AI)** — describe a premise / logline and get a drafted title,
-   location, scenes and cast to edit.
+3. **Generate day (AI)** — describe the shoot in a sentence and it drafts a
+   title, location, scenes and cast to edit.
 
-Times are normalised from many spellings (`7pm`, `7:30 PM`, `0730`, `14:30`) to a
-canonical 24h value, then shown in a friendly 12h label. The call sheet also
+The two AI buttons are greyed until a key is set; hover them to see what each
+does. Times are normalised from many spellings (`7pm`, `7:30 PM`, `0730`,
+`14:30`) to a 24h value, then shown as a friendly 12h label. The call sheet also
 auto-derives the standard **I/E** (INT/EXT) and **D/N** (DAY/NIGHT) schedule
 columns from each scene heading — no extra typing.
 
 ### Turning AI on
 
-The AI actions light up the moment an API key is present. You can paste a raw
-key from **any** of the three major providers — each is routed to its own native
-API:
+The AI actions light up the moment a key is present. Paste a raw key from **any**
+of the three major providers — each is routed to its own native API:
 
 ```bash
 cp .env.example .env
 # set exactly ONE of:
-#   VITE_OPENAI_API_KEY=sk-...        -> GPT     (default gpt-4o-mini)
-#   VITE_ANTHROPIC_API_KEY=sk-ant-... -> Claude  (default claude-3-5-sonnet-latest)
-#   VITE_GEMINI_API_KEY=...           -> Gemini  (default gemini-1.5-flash)
-# optional: VITE_AI_MODEL=... to pick a specific model
+#   OPENAI_API_KEY=sk-...         -> GPT     (default gpt-4o-mini)
+#   ANTHROPIC_API_KEY=sk-ant-...  -> Claude  (default claude-3-5-sonnet-latest)
+#   GEMINI_API_KEY=...            -> Gemini  (default gemini-1.5-flash)
+# optional: AI_MODEL=... to pick a specific model
 npm run dev
 ```
 
 Prefer one key for everything? Point the OpenAI slot at an OpenAI-compatible
-gateway like OpenRouter (`VITE_AI_BASE_URL=https://openrouter.ai/api/v1`,
-`VITE_AI_MODEL=anthropic/claude-3.5-sonnet`) — local LLMs (Ollama/LM Studio) and
-Azure work the same way. The app is **fully usable without a key** — the local
-parser covers the core requirement.
+gateway like OpenRouter (`AI_BASE_URL=https://openrouter.ai/api/v1`,
+`AI_MODEL=anthropic/claude-3.5-sonnet`) — local LLMs (Ollama/LM Studio) and Azure
+work the same way. The app is **fully usable without a key** — the local parser
+covers the core requirement.
 
-> Security note: a Vite client bundle exposes `VITE_*` values to the browser.
-> That's fine for this local/demo assignment, but a production build should
-> proxy AI calls through a small backend instead of shipping a real key.
+> Security note: a Vite client bundle exposes these values to the browser.
+> Fine for this local/demo assignment, but a production build should proxy AI
+> calls through a small backend instead of shipping a real key.
 
 ---
 
@@ -112,13 +103,12 @@ parser covers the core requirement.
 This project was built with an AI coding agent (**Hermes Agent**). AI was used to:
 
 - Scaffold the Vite + React + TypeScript project and the component structure.
-- Write the time-normalisation, scene-parsing and AI-coercion logic, plus their
-  Vitest unit tests.
+- Write the time-normalisation, scene-parsing and AI-integration logic.
 - Design the real-world call-sheet UI and the print / copy-link behaviour.
 
-Every file was reviewed, the type-check (`tsc`) and the full test suite were run,
-and the UI was verified in a real browser (desktop + mobile screenshots,
-time-order and responsiveness checks) before completion.
+Every file was reviewed, the type-check (`tsc`) was run, and the UI was verified
+in a real browser (desktop + mobile screenshots, time-order and responsiveness
+checks) before completion.
 
 ---
 
@@ -126,12 +116,11 @@ time-order and responsiveness checks) before completion.
 
 ```
 src/
-  types.ts        data model + empty sheet
-  time.ts         time parse / format / sort helpers
-  parser.ts       plain text -> scenes; I/E + D/N derivation
-  ai.ts           optional AI layer — GPT / Claude / Gemini, off unless a key is set
-  storage.ts      localStorage load / save
-  App.tsx         UI: editor + clean call-sheet view
-  styles.css      theme + responsive + print rules
-  *.test.ts       Vitest unit tests (20 tests)
+  types.ts     data model + empty sheet
+  time.ts      time parse / format / sort helpers
+  parser.ts    plain text -> scenes; I/E + D/N derivation
+  ai.ts        optional AI layer — GPT / Claude / Gemini, off unless a key is set
+  storage.ts   localStorage load / save
+  App.tsx      UI: editor + clean call-sheet view
+  styles.css   theme + responsive + print rules
 ```

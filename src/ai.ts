@@ -1,26 +1,6 @@
 import type { Scene, CastMember } from "./types";
 import { normalizeTime } from "./time";
 
-/**
- * Optional AI layer. OFF by default — the app works fully without it (the local
- * rules-based parser always runs). It turns ON the moment ANY one of these keys
- * is present in a .env file at the project root (see .env.example):
- *
- *   VITE_OPENAI_API_KEY=sk-...        -> OpenAI (GPT)         [default gpt-4o-mini]
- *   VITE_ANTHROPIC_API_KEY=sk-ant-... -> Anthropic (Claude)   [default claude-3-5-sonnet-latest]
- *   VITE_GEMINI_API_KEY=...           -> Google (Gemini)      [default gemini-1.5-flash]
- *
- * Each key is routed to its own native API, so you can paste a raw GPT, Claude
- * OR Gemini key and it just works. Optional overrides:
- *   VITE_AI_MODEL=...      pick a specific model for whichever provider is active
- *   VITE_AI_BASE_URL=...   force an OpenAI-compatible endpoint (OpenRouter, Azure,
- *                          a local LLM, …) — used with VITE_OPENAI_API_KEY.
- *
- * NOTE: a Vite client bundle exposes VITE_* values to the browser. Fine for a
- * local/demo assignment; a production build should proxy calls through a small
- * backend instead of shipping a real secret.
- */
-
 type Provider = "openai" | "anthropic" | "gemini";
 
 interface Resolved {
@@ -31,11 +11,11 @@ interface Resolved {
 }
 
 const env = ((import.meta as unknown as { env?: Record<string, string> }).env) ?? {};
-const OPENAI_KEY = env.VITE_OPENAI_API_KEY?.trim();
-const ANTHROPIC_KEY = env.VITE_ANTHROPIC_API_KEY?.trim();
-const GEMINI_KEY = env.VITE_GEMINI_API_KEY?.trim();
-const MODEL_OVERRIDE = env.VITE_AI_MODEL?.trim();
-const BASE_OVERRIDE = env.VITE_AI_BASE_URL?.trim();
+const OPENAI_KEY = env.OPENAI_API_KEY?.trim();
+const ANTHROPIC_KEY = env.ANTHROPIC_API_KEY?.trim();
+const GEMINI_KEY = env.GEMINI_API_KEY?.trim();
+const MODEL_OVERRIDE = env.AI_MODEL?.trim();
+const BASE_OVERRIDE = env.AI_BASE_URL?.trim();
 
 function resolve(): Resolved | null {
   if (OPENAI_KEY) {

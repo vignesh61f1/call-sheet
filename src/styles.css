@@ -164,7 +164,8 @@ input[type="time"]:hover::-webkit-calendar-picker-indicator { opacity: 0.9; back
 .ai-preview ul { margin: 0; padding-left: 18px; }
 .ai-preview li { font-size: 14px; margin: 3px 0; }
 .muted { color: var(--muted); }
-.ai-actions { display: flex; gap: 8px; }
+.ai-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ai-actions .tip { display: inline-flex; }
 
 /* ======================  THE CALL SHEET (paper)  ======================== */
 
