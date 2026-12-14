@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { coerceScenes, coerceCast } from "./ai";
+import { coerceScenes, coerceCast, extractJson } from "./ai";
 
 describe("coerceScenes", () => {
   it("maps loose AI output into clean scenes", () => {
@@ -35,5 +35,16 @@ describe("coerceCast", () => {
 
   it("drops empty rows", () => {
     expect(coerceCast([{}, { name: "" }])).toEqual([]);
+  });
+});
+
+describe("extractJson", () => {
+  it("parses clean and fenced / prose-wrapped JSON (Claude-style replies)", () => {
+    expect(extractJson('{"scenes":[]}')).toEqual({ scenes: [] });
+    expect(extractJson('```json\n{"title":"X"}\n```')).toEqual({ title: "X" });
+    expect(extractJson('Here you go:\n{"ok":true} — enjoy')).toEqual({ ok: true });
+  });
+  it("throws on non-JSON", () => {
+    expect(() => extractJson("no json here")).toThrow();
   });
 });

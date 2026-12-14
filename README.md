@@ -81,20 +81,25 @@ columns from each scene heading — no extra typing.
 
 ### Turning AI on
 
-The AI actions light up the moment an OpenAI-compatible key is present. Copy the
-example env file, add your key, and restart the dev server:
+The AI actions light up the moment an API key is present. You can paste a raw
+key from **any** of the three major providers — each is routed to its own native
+API:
 
 ```bash
 cp .env.example .env
-#   VITE_OPENAI_API_KEY=sk-...
-#   VITE_AI_BASE_URL=https://api.openai.com/v1   (optional)
-#   VITE_AI_MODEL=gpt-4o-mini                     (optional)
+# set exactly ONE of:
+#   VITE_OPENAI_API_KEY=sk-...        -> GPT     (default gpt-4o-mini)
+#   VITE_ANTHROPIC_API_KEY=sk-ant-... -> Claude  (default claude-3-5-sonnet-latest)
+#   VITE_GEMINI_API_KEY=...           -> Gemini  (default gemini-1.5-flash)
+# optional: VITE_AI_MODEL=... to pick a specific model
 npm run dev
 ```
 
-It is OpenAI-compatible, so the base URL also works with Azure OpenAI,
-OpenRouter, or a local LLM. The app is **fully usable without a key** — the
-local parser covers the core requirement.
+Prefer one key for everything? Point the OpenAI slot at an OpenAI-compatible
+gateway like OpenRouter (`VITE_AI_BASE_URL=https://openrouter.ai/api/v1`,
+`VITE_AI_MODEL=anthropic/claude-3.5-sonnet`) — local LLMs (Ollama/LM Studio) and
+Azure work the same way. The app is **fully usable without a key** — the local
+parser covers the core requirement.
 
 > Security note: a Vite client bundle exposes `VITE_*` values to the browser.
 > That's fine for this local/demo assignment, but a production build should
@@ -124,9 +129,9 @@ src/
   types.ts        data model + empty sheet
   time.ts         time parse / format / sort helpers
   parser.ts       plain text -> scenes; I/E + D/N derivation
-  ai.ts           optional AI layer (off unless VITE_OPENAI_API_KEY is set)
+  ai.ts           optional AI layer — GPT / Claude / Gemini, off unless a key is set
   storage.ts      localStorage load / save
   App.tsx         UI: editor + clean call-sheet view
   styles.css      theme + responsive + print rules
-  *.test.ts       Vitest unit tests (18 tests)
+  *.test.ts       Vitest unit tests (20 tests)
 ```

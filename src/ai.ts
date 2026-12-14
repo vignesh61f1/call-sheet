@@ -2,31 +2,79 @@ import type { Scene, CastMember } from "./types";
 import { normalizeTime } from "./time";
 
 /**
- * Optional AI layer. It is OFF by default and the app works fully without it
- * (the local rules-based parser always runs). When an OpenAI-compatible API
- * key is present in the environment it unlocks the smarter capabilities below.
+ * Optional AI layer. OFF by default — the app works fully without it (the local
+ * rules-based parser always runs). It turns ON the moment ANY one of these keys
+ * is present in a .env file at the project root (see .env.example):
  *
- * Configure in a .env file at the project root (see .env.example):
- *   VITE_OPENAI_API_KEY=sk-...          (required to turn AI on)
- *   VITE_AI_BASE_URL=https://api.openai.com/v1   (optional, OpenAI-compatible)
- *   VITE_AI_MODEL=gpt-4o-mini           (optional)
+ *   VITE_OPENAI_API_KEY=sk-...        -> OpenAI (GPT)         [default gpt-4o-mini]
+ *   VITE_ANTHROPIC_API_KEY=sk-ant-... -> Anthropic (Claude)   [default claude-3-5-sonnet-latest]
+ *   VITE_GEMINI_API_KEY=...           -> Google (Gemini)      [default gemini-1.5-flash]
  *
- * NOTE: a Vite client bundle exposes VITE_* values to the browser. That's fine
- * for a local/demo assignment, but do not ship a production build with a real
- * secret key — proxy through a tiny backend instead.
+ * Each key is routed to its own native API, so you can paste a raw GPT, Claude
+ * OR Gemini key and it just works. Optional overrides:
+ *   VITE_AI_MODEL=...      pick a specific model for whichever provider is active
+ *   VITE_AI_BASE_URL=...   force an OpenAI-compatible endpoint (OpenRouter, Azure,
+ *                          a local LLM, …) — used with VITE_OPENAI_API_KEY.
+ *
+ * NOTE: a Vite client bundle exposes VITE_* values to the browser. Fine for a
+ * local/demo assignment; a production build should proxy calls through a small
+ * backend instead of shipping a real secret.
  */
 
-const env = ((import.meta as unknown as { env?: Record<string, string> }).env) ?? {};
-const KEY = env.VITE_OPENAI_API_KEY?.trim();
-const BASE = (env.VITE_AI_BASE_URL?.trim() || "https://api.openai.com/v1").replace(/\/$/, "");
-const MODEL = env.VITE_AI_MODEL?.trim() || "gpt-4o-mini";
+type Provider = "openai" | "anthropic" | "gemini";
 
-export function aiEnabled(): boolean {
-  return Boolean(KEY);
+interface Resolved {
+  provider: Provider;
+  key: string;
+  model: string;
+  baseUrl: string;
 }
 
+const env = ((import.meta as unknown as { env?: Record<string, string> }).env) ?? {};
+const OPENAI_KEY = env.VITE_OPENAI_API_KEY?.trim();
+const ANTHROPIC_KEY = env.VITE_ANTHROPIC_API_KEY?.trim();
+const GEMINI_KEY = env.VITE_GEMINI_API_KEY?.trim();
+const MODEL_OVERRIDE = env.VITE_AI_MODEL?.trim();
+const BASE_OVERRIDE = env.VITE_AI_BASE_URL?.trim();
+
+function resolve(): Resolved | null {
+  if (OPENAI_KEY) {
+    return {
+      provider: "openai",
+      key: OPENAI_KEY,
+      model: MODEL_OVERRIDE || "gpt-4o-mini",
+      baseUrl: (BASE_OVERRIDE || "https://api.openai.com/v1").replace(/\/$/, ""),
+    };
+  }
+  if (ANTHROPIC_KEY) {
+    return {
+      provider: "anthropic",
+      key: ANTHROPIC_KEY,
+      model: MODEL_OVERRIDE || "claude-3-5-sonnet-latest",
+      baseUrl: "https://api.anthropic.com/v1",
+    };
+  }
+  if (GEMINI_KEY) {
+    return {
+      provider: "gemini",
+      key: GEMINI_KEY,
+      model: MODEL_OVERRIDE || "gemini-1.5-flash",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    };
+  }
+  return null;
+}
+
+export function aiEnabled(): boolean {
+  return resolve() !== null;
+}
+
+/** Short label for the status chip, e.g. "Claude · claude-3-5-sonnet-latest". */
 export function aiModelLabel(): string {
-  return MODEL;
+  const r = resolve();
+  if (!r) return "";
+  const vendor = r.provider === "openai" ? "GPT" : r.provider === "anthropic" ? "Claude" : "Gemini";
+  return `${vendor} · ${r.model}`;
 }
 
 function uid(prefix: string): string {
@@ -65,32 +113,86 @@ export function coerceCast(raw: unknown): CastMember[] {
   return out;
 }
 
-async function chatJSON(system: string, user: string): Promise<Record<string, unknown>> {
-  if (!KEY) throw new Error("AI is off. Set VITE_OPENAI_API_KEY in .env to enable it.");
-  const res = await fetch(`${BASE}/chat/completions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
-    body: JSON.stringify({
-      model: MODEL,
-      temperature: 0.3,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`AI request failed (${res.status}). ${detail.slice(0, 160)}`);
-  }
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const content = data.choices?.[0]?.message?.content ?? "{}";
+/** Pull the first JSON object out of a model reply, tolerating stray prose/fences. */
+export function extractJson(text: string): Record<string, unknown> {
+  const trimmed = (text || "").trim();
   try {
-    return JSON.parse(content) as Record<string, unknown>;
+    return JSON.parse(trimmed) as Record<string, unknown>;
   } catch {
+    const start = trimmed.indexOf("{");
+    const end = trimmed.lastIndexOf("}");
+    if (start !== -1 && end > start) {
+      try {
+        return JSON.parse(trimmed.slice(start, end + 1)) as Record<string, unknown>;
+      } catch {
+        /* fall through */
+      }
+    }
     throw new Error("AI returned malformed JSON.");
   }
+}
+
+async function post(url: string, headers: Record<string, string>, body: unknown): Promise<Record<string, unknown>> {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    throw new Error(`AI request failed (${res.status}). ${detail.slice(0, 180)}`);
+  }
+  return (await res.json()) as Record<string, unknown>;
+}
+
+/** Provider-agnostic: send a system + user prompt, get back parsed JSON. */
+async function chatJSON(system: string, user: string): Promise<Record<string, unknown>> {
+  const r = resolve();
+  if (!r) throw new Error("AI is off. Add an API key to .env to enable it.");
+
+  if (r.provider === "openai") {
+    const data = await post(
+      `${r.baseUrl}/chat/completions`,
+      { Authorization: `Bearer ${r.key}` },
+      {
+        model: r.model,
+        temperature: 0.3,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      }
+    );
+    const content = ((data.choices as { message?: { content?: string } }[])?.[0]?.message?.content) ?? "{}";
+    return extractJson(content);
+  }
+
+  if (r.provider === "anthropic") {
+    const data = await post(
+      `${r.baseUrl}/messages`,
+      { "x-api-key": r.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      {
+        model: r.model,
+        max_tokens: 1500,
+        temperature: 0.3,
+        system: `${system} Respond with raw JSON only — no markdown fences.`,
+        messages: [{ role: "user", content: user }],
+      }
+    );
+    const content = ((data.content as { text?: string }[])?.[0]?.text) ?? "{}";
+    return extractJson(content);
+  }
+
+  // gemini
+  const data = await post(
+    `${r.baseUrl}/models/${r.model}:generateContent?key=${encodeURIComponent(r.key)}`,
+    {},
+    {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: user }] }],
+      generationConfig: { temperature: 0.3, responseMimeType: "application/json" },
+    }
+  );
+  const content =
+    ((data.candidates as { content?: { parts?: { text?: string }[] } }[])?.[0]?.content?.parts?.[0]?.text) ?? "{}";
+  return extractJson(content);
 }
 
 /**

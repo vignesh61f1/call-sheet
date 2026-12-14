@@ -432,8 +432,10 @@ function AiHelper(props: {
 
           {!ai && (
             <p className="hint">
-              Want the AI actions? Add <code>VITE_OPENAI_API_KEY=sk-…</code> to a <code>.env</code> file
-              (see <code>.env.example</code>) and restart <code>npm run dev</code>. The app works fully without it.
+              Want the AI actions? Add one API key — <code>VITE_OPENAI_API_KEY</code> (GPT),
+              <code>VITE_ANTHROPIC_API_KEY</code> (Claude) or <code>VITE_GEMINI_API_KEY</code> (Gemini) —
+              to a <code>.env</code> file (see <code>.env.example</code>) and restart <code>npm run dev</code>.
+              The app works fully without it.
             </p>
           )}
         </div>
